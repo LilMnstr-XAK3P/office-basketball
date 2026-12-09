@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Paper Toss Reader — retro-pc Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="os" id="osRoot">
+    <!-- Classic Mac Top Menu Bar -->
+    <header class="menubar">
+      <div class="menu-left">
+        <div class="menu-avatar" aria-hidden="true" title="Paper Toss Reader">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="none">
+            <circle cx="10" cy="10" r="8" fill="#e8a33d" stroke="#15201b" stroke-width="2" />
+            <path d="M2 10h16M10 2v16M4.5 4.5c2.2 2.2 2.2 8.8 0 11M15.5 4.5c-2.2 2.2-2.2 8.8 0 11" stroke="#15201b" stroke-width="1.5" />
+          </svg>
+        </div>
+        <span class="menu-brand">PaperToss</span>
+        <button id="btnPages" class="menu-item" type="button" title="View or replace reading pages">Pages…</button>
+        <label class="menu-select-wrap" title="Adjust reading timer speed">
+          <span>Pace:</span>
+          <select id="paceSelect">
+            <option value="1.35">Relaxed</option>
+            <option value="1.0" selected>Fast</option>
+            <option value="0.7">Speed</option>
+          </select>
+        </label>
+        <button id="btnTheme" class="menu-item" type="button" title="Toggle Light / Dark OS theme">Dark</button>
+        <button id="btnMute" class="menu-item" type="button" title="Toggle sound">Sound: ON</button>
+      </div>
+
+      <div class="menu-right" aria-label="Game stats">
+        <span class="menu-stat">PTS <strong id="hudScore">0</strong></span>
+        <span class="menu-sep">·</span>
+        <span class="menu-stat">STREAK <strong id="hudStreak">0</strong></span>
+        <span class="menu-sep">·</span>
+        <span class="menu-stat">FG% <strong id="hudFg">--</strong></span>
+        <span class="menu-sep">·</span>
+        <span class="menu-stat">PAGE <strong id="hudPage">1/5</strong></span>
+        <span class="menu-sep hide-sm">·</span>
+        <span class="menu-clock hide-sm" id="menuClock">10:30 AM</span>
+      </div>
+    </header>
+
+    <!-- Teal Retro Desktop Workspace -->
+    <main class="desktop">
+      <!-- Left Desktop Icons (decorative + quick actions, classic retro-pc style) -->
+      <aside class="deskicons" aria-label="Desktop shortcuts">
+        <button class="ico" id="icoNewGame" type="button" title="Restart deck">
+          <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+            <rect x="7" y="8" width="34" height="24" fill="#cfe8e2" stroke="var(--line)" stroke-width="2.5" />
+            <rect x="11" y="12" width="26" height="16" fill="#2d6fd0" stroke="var(--line)" stroke-width="2" />
+            <rect x="16" y="32" width="16" height="4" fill="#f6f4ec" stroke="var(--line)" stroke-width="2.5" />
+            <rect x="10" y="36" width="28" height="5" fill="#f6f4ec" stroke="var(--line)" stroke-width="2.5" />
+          </svg>
+          <span class="lbl">New Game</span>
+        </button>
+
+        <button class="ico" id="icoPages" type="button" title="Edit reading pages">
+          <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+            <path d="M11 6h19l8 8v28H11V6z" fill="#f6f4ec" stroke="var(--line)" stroke-width="2.5" />
+            <path d="M30 6v8h8" fill="#cfe8e2" stroke="var(--line)" stroke-width="2.5" />
+            <path d="M16 20h16M16 26h16M16 32h11" stroke="var(--line)" stroke-width="2.5" />
+          </svg>
+          <span class="lbl">Pages.txt</span>
+        </button>
+
+        <button class="ico" id="icoTheme" type="button" title="Switch Light/Dark theme">
+          <svg viewBox="0 0 48 48" width="44" height="44" fill="none">
+            <rect x="7" y="10" width="34" height="28" fill="#f6f4ec" stroke="var(--line)" stroke-width="2.5" />
+            <rect x="7" y="10" width="34" height="8" fill="#e8a33d" stroke="var(--line)" stroke-width="2.5" />
+            <circle cx="24" cy="28" r="6" fill="#2a9d8f" stroke="var(--line)" stroke-width="2.5" />
+          </svg>
+          <span class="lbl">Theme</span>
+        </button>
+      </aside>
+
+      <!-- Main Centered System 7.5 Application Window -->
+      <section class="win main-win" aria-label="Paper Toss Reader window">
+        <div class="tb">
+          <button class="winbtn cls" id="btnWinReset" type="button" title="Restart deck" aria-label="Restart"></button>
+          <div class="ttl">paper-toss.app — Speed Read &amp; Shoot</div>
+          <button class="winbtn min" id="btnWinPages" type="button" title="Open Pages Deck" aria-label="Pages">
+            <span class="minbar"></span>
+          </button>
+        </div>
+
+        <div class="winbody stage-body">
+          <div class="stage" id="stage">
+            <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+            <!-- Floating retro pills during AIMING / FLYING -->
+            <div class="court-badges hidden" id="courtBadges">
+              <div class="badge badge-shot" id="shotValueBadge">MID-RANGE · 2 PTS</div>
+              <div class="badge badge-wind" id="windBadge">FAN: CALM 0.0 mph</div>
+              <div class="badge badge-clock-status hidden" id="clockBonusBadge">★ BEAT CLOCK +1</div>
+            </div>
+
+            <!-- 1. START / DESK OVERLAY -->
+            <section class="overlay" id="deskOverlay">
+              <div class="dialog start-dialog">
+                <div class="tb tb-sm">
+                  <span class="winbtn"></span>
+                  <div class="ttl">welcome — office-hoops</div>
+                  <span class="winbtn"></span>
+                </div>
+                <div class="dialog-body">
+                  <div class="kick">SPEED-READING CHALLENGE</div>
+                  <h2 class="px-title">Grab Your First Page...</h2>
+                  <p class="dialog-copy">
+                    Read each sheet before the clock hits <strong>0.0s</strong>. Finish early for a speed bonus — or let the buzzer automatically crumple the page into a paper ball!
+                  </p>
+
+                  <div class="rules-grid">
+                    <div class="rule-tile">
+                      <span class="rule-badge">01</span>
+                      <strong>Fast Read</strong>
+                      <span>Beat the countdown to push reading speed.</span>
+                    </div>
+                    <div class="rule-tile">
+                      <span class="rule-badge">02</span>
+                      <strong>Aim &amp; Toss</strong>
+                      <span><kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power/arc, <kbd>Space</kbd> shoot.</span>
+                    </div>
+                    <div class="rule-tile">
+                      <span class="rule-badge">03</span>
+                      <strong>Office Rules</strong>
+                      <span>Swishes light up the scoreboard. Misses = Walk of Shame!</span>
+                    </div>
+                  </div>
+
+                  <div class="dialog-actions">
+                    <button id="btnGrabFirst" class="btn def" type="button">
+                      ▶ Take Page #1 <span class="key-hint">SPACE</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 2. READING SHEET OVERLAY (NotePad window style) -->
+            <section class="overlay hidden" id="readingOverlay">
+              <article class="dialog paper-sheet" id="paperSheet">
+                <div class="tb tb-sm">
+                  <span class="winbtn"></span>
+                  <div class="ttl" id="paperWindowTitle">page_01.txt — NotePad</div>
+                  <span class="winbtn"></span>
+                </div>
+
+                <div class="paper-top-meta">
+                  <div class="paper-meta-left">
+                    <span class="paper-tag" id="paperTag">OFFICE MEMO</span>
+                    <span class="paper-counter" id="paperCounter">PAGE 1 OF 5</span>
+                  </div>
+                  <div class="timer-pill" id="timerPill">
+                    <span class="timer-dot"></span>
+                    <span id="timerText">10.0s</span>
+                  </div>
+                </div>
+
+                <div class="timer-bar-track">
+                  <div class="timer-bar-fill" id="timerBarFill"></div>
+                </div>
+
+                <div class="paper-body" id="paperBody">
+                  <h2 class="paper-title" id="paperTitle">Page Title</h2>
+                  <div class="paper-content" id="paperContent"></div>
+                </div>
+
+                <div class="paper-footer">
+                  <div class="paper-word-info" id="paperWordInfo">0 words</div>
+                  <div class="paper-footer-right">
+                    <span class="auto-crumple-hint">auto-crumples at 0.0s</span>
+                    <button id="btnFinishRead" class="btn def" type="button">
+                      ▶ Finished — Crumple! <span class="key-hint">SPACE</span>
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </section>
+
+            <!-- 3. AIMING CONTROLS BAR -->
+            <div class="aim-hud hidden" id="aimHud">
+              <div class="meter-group">
+                <div class="meter-label">
+                  <span>AIM (← →)</span>
+                  <span id="aimValText">CENTER</span>
+                </div>
+                <div class="aim-track">
+                  <div class="aim-center-mark"></div>
+                  <div class="aim-thumb" id="aimThumb"></div>
+                </div>
+              </div>
+
+              <div class="meter-group">
+                <div class="meter-label">
+                  <span>POWER / ARC (↑ ↓)</span>
+                  <span id="powerValText">55%</span>
+                </div>
+                <div class="power-track">
+                  <div class="power-fill" id="powerFill"></div>
+                </div>
+              </div>
+
+              <div class="aim-controls-cluster">
+                <div class="dpad" aria-label="Directional toss controls">
+                  <button class="dpad-btn" id="btnUp" type="button" title="Increase power &amp; loft (Up Arrow)">↑</button>
+                  <div class="dpad-mid">
+                    <button class="dpad-btn" id="btnLeft" type="button" title="Aim left (Left Arrow)">←</button>
+                    <button class="dpad-btn" id="btnDown" type="button" title="Decrease power &amp; loft (Down Arrow)">↓</button>
+                    <button class="dpad-btn" id="btnRight" type="button" title="Aim right (Right Arrow)">→</button>
+                  </div>
+                </div>
+                <button id="btnToss" class="btn btn-toss" type="button">
+                  ▶ TOSS! <span class="key-hint">SPACE</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- 4. RETRO BASKETBALL JUMBOTRON SCORE OVERLAY -->
+            <section class="overlay hidden" id="scoreOverlay">
+              <div class="dialog jumbotron">
+                <div class="tb tb-sm">
+                  <span class="winbtn"></span>
+                  <div class="ttl">scoreboard.exe — BUCKETS!</div>
+                  <span class="winbtn"></span>
+                </div>
+                <div class="jumbo-screen">
+                  <div class="jumbo-lights"></div>
+                  <div class="jumbo-kicker" id="jumboKicker">NOTHING BUT MESH!</div>
+                  <div class="jumbo-headline-row">
+                    <div class="jumbo-call" id="jumboCall">SWISH!</div>
+                    <div class="jumbo-pts" id="jumboPts">+3</div>
+                  </div>
+
+                  <div class="jumbo-breakdown" id="jumboBreakdown"></div>
+
+                  <div class="jumbo-board">
+                    <div class="jb-cell">
+                      <span class="jb-lbl">TOTAL PTS</span>
+                      <span class="jb-num" id="jbTotalPts">3</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">STREAK</span>
+                      <span class="jb-num jb-fire" id="jbStreak">1</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">FG%</span>
+                      <span class="jb-num" id="jbFg">100%</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">WPM</span>
+                      <span class="jb-num" id="jbWpm">280</span>
+                    </div>
+                  </div>
+
+                  <button id="btnNextAfterScore" class="btn def" type="button">
+                    ▶ Next Page <span class="key-hint">SPACE</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 5. OFFICE BASKETBALL RULES MISS OVERLAY -->
+            <section class="overlay hidden" id="missOverlay">
+              <div class="dialog miss-card">
+                <div class="tb tb-sm">
+                  <span class="winbtn"></span>
+                  <div class="ttl">office-rules.alert</div>
+                  <span class="winbtn"></span>
+                </div>
+                <div class="miss-body">
+                  <div class="miss-stamp" id="missStamp">⚠ OFFICE BASKETBALL RULE</div>
+                  <h2 class="miss-call" id="missCall">AIRBALL!</h2>
+                  <p class="miss-quip hand" id="missQuip">"Facilities saw that one. Walk of shame to the trash can."</p>
+                  <div class="miss-penalties">
+                    <span class="penalty-pill">0 PTS</span>
+                    <span class="penalty-pill">STREAK RESET</span>
+                    <span class="penalty-pill" id="missFgPill">FG: 0/1</span>
+                  </div>
+                  <button id="btnWalkOfShame" class="btn blue def" type="button">
+                    ▶ Walk of Shame — Pick Up Paper <span class="key-hint">SPACE</span>
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <!-- 6. FINAL BOX SCORE SUMMARY OVERLAY -->
+            <section class="overlay hidden" id="summaryOverlay">
+              <div class="dialog jumbotron summary-board">
+                <div class="tb tb-sm">
+                  <span class="winbtn"></span>
+                  <div class="ttl">boxscore.log — FINAL STATS</div>
+                  <span class="winbtn"></span>
+                </div>
+                <div class="jumbo-screen">
+                  <div class="jumbo-kicker">FINAL BOX SCORE</div>
+                  <div class="jumbo-call summary-rank" id="summaryRank">OFFICE MVP</div>
+
+                  <div class="summary-grid">
+                    <div class="jb-cell">
+                      <span class="jb-lbl">FINAL SCORE</span>
+                      <span class="jb-num" id="sumScore">0</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">FGM / FGA</span>
+                      <span class="jb-num" id="sumFg">0/0</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">FG%</span>
+                      <span class="jb-num" id="sumFgPct">0%</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">SWISHES</span>
+                      <span class="jb-num" id="sumSwishes">0</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">BEST STREAK</span>
+                      <span class="jb-num jb-fire" id="sumBestStreak">0</span>
+                    </div>
+                    <div class="jb-cell">
+                      <span class="jb-lbl">AVG WPM</span>
+                      <span class="jb-num" id="sumAvgWpm">--</span>
+                    </div>
+                  </div>
+
+                  <div class="summary-actions">
+                    <button id="btnPlayAgain" class="btn def" type="button">
+                      ▶ Play Again <span class="key-hint">SPACE</span>
+                    </button>
+                    <button id="btnSummaryPages" class="btn blue" type="button">
+                      ▶ Load Custom Pages
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+
+        <!-- Signature retro-pc Teal Window Status Strip -->
+        <div class="winstatus" id="winStatus">
+          status: ready · beat the clock · ← → aim · ↑ ↓ power · space toss
+        </div>
+      </section>
+
+      <!-- Bottom-Right Sticky Note + Trash Icon (classic retro-pc touch!) -->
+      <aside class="desktrash" aria-hidden="true">
+        <div class="sticky">
+          <div class="sticky-bar"></div>
+          <div class="sticky-txt hand">
+            Beat the timer!<br />
+            ← → aim · ↑ ↓ arc<br />
+            Space = shoot!
+          </div>
+        </div>
+        <div class="trash-ico">
+          <svg viewBox="0 0 40 44" width="38" height="42" fill="none">
+            <rect x="6" y="7" width="28" height="5" fill="#f6f4ec" stroke="var(--line)" stroke-width="2.5" />
+            <rect x="14" y="3" width="12" height="4" fill="#cfe8e2" stroke="var(--line)" stroke-width="2.5" />
+            <path d="M9 12h22l-2.5 27h-17L9 12z" fill="#f6f4ec" stroke="var(--line)" stroke-width="2.5" />
+            <path d="M16 17v17M20 17v17M24 17v17" stroke="var(--line)" stroke-width="2.2" />
+          </svg>
+          <span class="trash-lbl">Trash</span>
+        </div>
+      </aside>
+    </main>
+
+    <!-- Bottom Taskbar / Dock -->
+    <footer class="dock">
+      <div class="dock-left">
+        <button class="dockchip on" id="dockAppChip" type="button">Paper Toss Reader</button>
+        <button class="dockchip" id="dockPagesChip" type="button">Pages.txt</button>
+      </div>
+      <div class="dock-right">
+        edit custom content via <strong>Pages…</strong> or <code>pages.js</code> · arrow keys + space to shoot
+      </div>
+    </footer>
+  </div>
+
+  <!-- PAGES CONTENT MANAGER MODAL (Classic System 7.5 Dialog) -->
+  <div class="modal-backdrop hidden" id="pagesModal" role="dialog" aria-modal="true" aria-labelledby="pagesModalTitle">
+    <div class="dialog modal-card">
+      <div class="tb">
+        <button id="btnClosePages" class="winbtn cls" type="button" aria-label="Close"></button>
+        <div class="ttl" id="pagesModalTitle">pages-deck.txt — Edit Reading Pages</div>
+        <span class="winbtn"></span>
+      </div>
+
+      <div class="modal-body">
+        <p class="modal-sub">Paste your own pages below (separate pages with <code>---</code>) or edit <code>pages.js</code> directly.</p>
+        <label class="modal-label" for="pagesTextarea">
+          First line of each block = Title (optional <code>[12s]</code> timer), followed by paragraphs.
+        </label>
+        <textarea id="pagesTextarea" rows="12" spellcheck="false"></textarea>
+      </div>
+
+      <div class="modal-footer">
+        <button id="btnResetDefaultPages" class="btn-flat" type="button">Reset Samples</button>
+        <div class="modal-footer-right">
+          <button id="btnCancelPages" class="btn-flat" type="button">Cancel</button>
+          <button id="btnSavePages" class="btn def" type="button">▶ Save &amp; Restart</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
