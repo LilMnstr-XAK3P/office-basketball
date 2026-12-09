@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2a9d8f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Paper Toss Reader — retro-pc Edition</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +33,7 @@
           </select>
         </label>
         <button id="btnTheme" class="menu-item" type="button" title="Toggle Light / Dark OS theme">Dark</button>
-        <button id="btnMute" class="menu-item" type="button" title="Toggle sound">Sound: ON</button>
+        <button id="btnMute" class="menu-item" type="button" title="Toggle sound">SFX: ON</button>
       </div>
 
       <div class="menu-right" aria-label="Game stats">
@@ -92,13 +94,15 @@
 
         <div class="winbody stage-body">
           <div class="stage" id="stage">
-            <canvas id="gameCanvas" width="960" height="600"></canvas>
+            <div class="canvas-wrap" id="canvasWrap">
+              <canvas id="gameCanvas" width="960" height="600"></canvas>
 
-            <!-- Floating retro pills during AIMING / FLYING -->
-            <div class="court-badges hidden" id="courtBadges">
-              <div class="badge badge-shot" id="shotValueBadge">MID-RANGE · 2 PTS</div>
-              <div class="badge badge-wind" id="windBadge">FAN: CALM 0.0 mph</div>
-              <div class="badge badge-clock-status hidden" id="clockBonusBadge">★ BEAT CLOCK +1</div>
+              <!-- Floating retro pills during AIMING / FLYING -->
+              <div class="court-badges hidden" id="courtBadges">
+                <div class="badge badge-shot" id="shotValueBadge">MID-RANGE · 2 PTS</div>
+                <div class="badge badge-wind" id="windBadge">FAN: CALM 0.0 mph</div>
+                <div class="badge badge-clock-status hidden" id="clockBonusBadge">★ BEAT CLOCK +1</div>
+              </div>
             </div>
 
             <!-- 1. START / DESK OVERLAY -->
@@ -125,7 +129,7 @@
                     <div class="rule-tile">
                       <span class="rule-badge">02</span>
                       <strong>Aim &amp; Toss</strong>
-                      <span><kbd>←</kbd><kbd>→</kbd> aim, <kbd>↑</kbd><kbd>↓</kbd> power/arc, <kbd>Space</kbd> shoot.</span>
+                      <span>Use arrows / D-pad or swipe up on screen to shoot.</span>
                     </div>
                     <div class="rule-tile">
                       <span class="rule-badge">03</span>

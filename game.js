@@ -91,6 +91,58 @@ const CAMERA_Y = 278;
 const FOCAL = 360;
 const GRAVITY = -690;
 
+// Dynamic viewport mapping so portrait phones frame the court cleanly without letterboxing
+const view = {
+  cssW: LOGICAL_W,
+  cssH: LOGICAL_H,
+  dpr: 1,
+  scale: 1,
+  offsetX: 0,
+  offsetY: 0,
+  leftWorld: 0,
+  rightWorld: LOGICAL_W,
+  topWorld: 0,
+  botWorld: LOGICAL_H,
+  isPortrait: false
+};
+
+function syncCanvasViewport() {
+  const wrap = document.getElementById("canvasWrap");
+  if (!wrap) return;
+  const rect = wrap.getBoundingClientRect();
+  if (rect.width < 10 || rect.height < 10) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const targetW = Math.round(rect.width * dpr);
+  const targetH = Math.round(rect.height * dpr);
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+
+  view.cssW = rect.width;
+  view.cssH = rect.height;
+  view.dpr = dpr;
+
+  const aspect = rect.width / rect.height;
+  view.isPortrait = aspect < 1.15;
+
+  // On desktop/landscape fit the full 960x600 scene; on portrait phones zoom to the core 580px-wide court!
+  const targetLogicalW = view.isPortrait ? 580 : LOGICAL_W;
+  const scaleX = rect.width / targetLogicalW;
+  const scaleY = rect.height / LOGICAL_H;
+  view.scale = Math.min(scaleX, scaleY);
+
+  // Center horizontally around CENTER_X (480), align vertically so desk sits cleanly at bottom
+  view.offsetX = rect.width / 2 - CENTER_X * view.scale;
+  view.offsetY = rect.height - LOGICAL_H * view.scale;
+
+  view.leftWorld = -view.offsetX / view.scale;
+  view.rightWorld = (rect.width - view.offsetX) / view.scale;
+  view.topWorld = -view.offsetY / view.scale;
+  view.botWorld = (rect.height - view.offsetY) / view.scale;
+}
+
 const MISS_QUIPS = {
   AIRBALL: [
     "\"Airball! Facilities is already typing an all-staff email.\"",
@@ -606,8 +658,14 @@ function enterAimingPhase() {
 
   els.courtBadges.classList.remove("hidden");
   els.aimHud.classList.remove("hidden");
+  syncCanvasViewport();
   updateAimHud();
-  setStatus("status: aiming · ← → aim · ↑ ↓ power/arc · space or enter to toss!");
+  const isTouch = window.matchMedia?.("(pointer: coarse)").matches;
+  setStatus(
+    isTouch
+      ? "status: aiming · swipe up on court or tap arrows + toss!"
+      : "status: aiming · ← → aim · ↑ ↓ power/arc · space or enter to toss!"
+  );
 }
 
 function launchBall() {
@@ -961,105 +1019,118 @@ function stepPhysics(dt) {
 
 function drawOfficeBackground() {
   const pal = getCanvasPalette();
+  const xMin = Math.min(0, view.leftWorld - 20);
+  const xMax = Math.max(LOGICAL_W, view.rightWorld + 20);
+  const yMin = Math.min(0, view.topWorld - 20);
+  const yMax = Math.max(LOGICAL_H, view.botWorld + 20);
+  const fullW = xMax - xMin;
 
-  // Flat retro wall
-  const wallGrad = ctx.createLinearGradient(0, 0, 0, HORIZON_Y + 95);
+  // Flat retro wall extending across full viewport
+  const wallGrad = ctx.createLinearGradient(0, yMin, 0, HORIZON_Y + 95);
   wallGrad.addColorStop(0, pal.wallTop);
   wallGrad.addColorStop(1, pal.wallBot);
   ctx.fillStyle = wallGrad;
-  ctx.fillRect(0, 0, LOGICAL_W, HORIZON_Y + 95);
+  ctx.fillRect(xMin, yMin, fullW, HORIZON_Y + 95 - yMin);
 
   // Subtle vertical wall seams
   ctx.strokeStyle = pal.panelLine;
   ctx.lineWidth = 2;
-  for (let x = 96; x < LOGICAL_W; x += 128) {
+  for (let x = -160; x < LOGICAL_W + 200; x += 128) {
     ctx.beginPath();
-    ctx.moveTo(x, 0);
+    ctx.moveTo(x, yMin);
     ctx.lineTo(x, HORIZON_Y + 95);
     ctx.stroke();
   }
 
-  // Retro vector office window on left wall
+  // Retro vector office window on left wall (tucked closer on portrait phones)
+  const winX = view.isPortrait ? 215 : 46;
+  const winW = view.isPortrait ? 115 : 155;
+  const winH = view.isPortrait ? 128 : 162;
   ctx.save();
   ctx.fillStyle = pal.shadow;
-  ctx.fillRect(50, 42, 155, 162);
+  ctx.fillRect(winX + 4, 42, winW, winH);
   ctx.fillStyle = pal.windowSky;
-  ctx.fillRect(46, 38, 155, 162);
+  ctx.fillRect(winX, 38, winW, winH);
   ctx.fillStyle = pal.windowGlare;
   ctx.beginPath();
-  ctx.moveTo(46, 38);
-  ctx.lineTo(130, 38);
-  ctx.lineTo(80, 200);
-  ctx.lineTo(46, 200);
+  ctx.moveTo(winX, 38);
+  ctx.lineTo(winX + winW * 0.55, 38);
+  ctx.lineTo(winX + winW * 0.22, 38 + winH);
+  ctx.lineTo(winX, 38 + winH);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = pal.frame;
   ctx.lineWidth = 3;
-  ctx.strokeRect(46, 38, 155, 162);
-  // Crisp blinds slats
+  ctx.strokeRect(winX, 38, winW, winH);
   ctx.strokeStyle = pal.frame;
   ctx.lineWidth = 1.5;
-  for (let y = 52; y < 126; y += 12) {
+  for (let y = 52; y < 38 + winH * 0.56; y += 12) {
     ctx.beginPath();
-    ctx.moveTo(48, y);
-    ctx.lineTo(199, y);
+    ctx.moveTo(winX + 2, y);
+    ctx.lineTo(winX + winW - 2, y);
     ctx.stroke();
   }
   ctx.restore();
 
   // Retro pixel-framed motivational poster on right wall
+  const postX = view.isPortrait ? 632 : 760;
+  const postW = view.isPortrait ? 114 : 138;
+  const postH = view.isPortrait ? 128 : 150;
+  const postCx = postX + postW / 2;
   ctx.save();
   ctx.fillStyle = pal.shadow;
-  ctx.fillRect(765, 52, 138, 150);
+  ctx.fillRect(postX + 5, 52, postW, postH);
   ctx.fillStyle = pal.posterBg;
-  ctx.fillRect(760, 48, 138, 150);
+  ctx.fillRect(postX, 48, postW, postH);
   ctx.fillStyle = pal.posterCard;
-  ctx.fillRect(768, 56, 122, 134);
+  ctx.fillRect(postX + 7, 55, postW - 14, postH - 14);
   ctx.strokeStyle = pal.frame;
   ctx.lineWidth = 2;
-  ctx.strokeRect(768, 56, 122, 134);
+  ctx.strokeRect(postX + 7, 55, postW - 14, postH - 14);
 
+  const ballR = view.isPortrait ? 17 : 22;
+  const ballCy = view.isPortrait ? 95 : 106;
   ctx.fillStyle = pal.posterBall;
   ctx.beginPath();
-  ctx.arc(829, 106, 22, 0, Math.PI * 2);
+  ctx.arc(postCx, ballCy, ballR, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = "#15201b";
   ctx.lineWidth = 2.2;
   ctx.beginPath();
-  ctx.arc(829, 106, 22, 0, Math.PI * 2);
-  ctx.moveTo(807, 106);
-  ctx.lineTo(851, 106);
-  ctx.moveTo(829, 84);
-  ctx.lineTo(829, 128);
+  ctx.arc(postCx, ballCy, ballR, 0, Math.PI * 2);
+  ctx.moveTo(postCx - ballR, ballCy);
+  ctx.lineTo(postCx + ballR, ballCy);
+  ctx.moveTo(postCx, ballCy - ballR);
+  ctx.lineTo(postCx, ballCy + ballR);
   ctx.stroke();
 
   ctx.fillStyle = pal.ink;
-  ctx.font = '700 18px "VT323", monospace';
+  ctx.font = view.isPortrait ? '700 15px "VT323", monospace' : '700 18px "VT323", monospace';
   ctx.textAlign = "center";
-  ctx.fillText("SHOOT YOUR", 829, 152);
-  ctx.fillText("SHOT!", 829, 170);
+  ctx.fillText("SHOOT YOUR", postCx, ballCy + ballR + 18);
+  ctx.fillText("SHOT!", postCx, ballCy + ballR + 33);
   ctx.restore();
 
   // Baseboard with crisp ink outline
   const wallFloor = project(0, 0, state.bin.wallZ + 20);
   const floorTopY = Math.min(320, wallFloor.y);
   ctx.fillStyle = pal.baseboard;
-  ctx.fillRect(0, floorTopY - 12, LOGICAL_W, 12);
+  ctx.fillRect(xMin, floorTopY - 12, fullW, 12);
   ctx.strokeStyle = pal.frame;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(0, floorTopY - 12);
-  ctx.lineTo(LOGICAL_W, floorTopY - 12);
-  ctx.moveTo(0, floorTopY);
-  ctx.lineTo(LOGICAL_W, floorTopY);
+  ctx.moveTo(xMin, floorTopY - 12);
+  ctx.lineTo(xMax, floorTopY - 12);
+  ctx.moveTo(xMin, floorTopY);
+  ctx.lineTo(xMax, floorTopY);
   ctx.stroke();
 
   // Signature retro-pc Teal floor
-  const floorGrad = ctx.createLinearGradient(0, floorTopY, 0, LOGICAL_H);
+  const floorGrad = ctx.createLinearGradient(0, floorTopY, 0, yMax);
   floorGrad.addColorStop(0, pal.floorTop);
   floorGrad.addColorStop(1, pal.floorBot);
   ctx.fillStyle = floorGrad;
-  ctx.fillRect(0, floorTopY, LOGICAL_W, LOGICAL_H - floorTopY);
+  ctx.fillRect(xMin, floorTopY, fullW, yMax - floorTopY);
 
   // Perspective grid tiles
   ctx.strokeStyle = pal.gridLine;
@@ -1245,21 +1316,27 @@ function drawTrashBinFront() {
 function drawDeskAndStack() {
   const pal = getCanvasPalette();
   const deskY = 478;
-  const deskGrad = ctx.createLinearGradient(0, deskY, 0, LOGICAL_H);
+  const xMin = Math.min(0, view.leftWorld - 20);
+  const xMax = Math.max(LOGICAL_W, view.rightWorld + 20);
+  const yMax = Math.max(LOGICAL_H, view.botWorld + 20);
+  const fullW = xMax - xMin;
+
+  const deskGrad = ctx.createLinearGradient(0, deskY, 0, yMax);
   deskGrad.addColorStop(0, pal.deskTop);
   deskGrad.addColorStop(1, pal.deskBot);
   ctx.fillStyle = deskGrad;
-  ctx.fillRect(0, deskY, LOGICAL_W, LOGICAL_H - deskY);
+  ctx.fillRect(xMin, deskY, fullW, yMax - deskY);
 
   // Crisp retro top border & highlight stripe
   ctx.fillStyle = pal.deskHighlight;
-  ctx.fillRect(0, deskY + 2, LOGICAL_W, 4);
+  ctx.fillRect(xMin, deskY + 2, fullW, 4);
   ctx.fillStyle = pal.frame;
-  ctx.fillRect(0, deskY, LOGICAL_W, 3);
+  ctx.fillRect(xMin, deskY, fullW, 3);
 
-  // Stack of remaining unread pages on left side of desk
+  // Stack of remaining unread pages on left side of desk (kept visible on portrait phones too!)
   const remaining = Math.max(0, state.pages.length - state.pageIndex - (state.phase === "DESK" ? 0 : 1));
   if (remaining > 0) {
+    const sx = view.isPortrait ? 210 : 56;
     ctx.save();
     for (let i = 0; i < Math.min(remaining, 7); i++) {
       const yOff = i * 3;
@@ -1267,10 +1344,10 @@ function drawDeskAndStack() {
       ctx.strokeStyle = pal.frame;
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(56, 514 - yOff);
-      ctx.lineTo(176, 504 - yOff);
-      ctx.lineTo(196, 558 - yOff);
-      ctx.lineTo(68, 570 - yOff);
+      ctx.moveTo(sx, 514 - yOff);
+      ctx.lineTo(sx + 115, 504 - yOff);
+      ctx.lineTo(sx + 132, 558 - yOff);
+      ctx.lineTo(sx + 12, 570 - yOff);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
@@ -1280,8 +1357,8 @@ function drawDeskAndStack() {
     const topOff = Math.min(remaining, 7) * 3;
     for (let ln = 0; ln < 3; ln++) {
       ctx.beginPath();
-      ctx.moveTo(76 + ln * 3, 524 - topOff + ln * 10);
-      ctx.lineTo(155 + ln * 3, 517 - topOff + ln * 10);
+      ctx.moveTo(sx + 18 + ln * 3, 524 - topOff + ln * 10);
+      ctx.lineTo(sx + 92 + ln * 3, 517 - topOff + ln * 10);
       ctx.stroke();
     }
     ctx.restore();
@@ -1293,7 +1370,8 @@ function drawDeskFanAndWind() {
   const pal = getCanvasPalette();
 
   const isRightBlow = state.windAccel > 0;
-  const fanX = isRightBlow ? 94 : LOGICAL_W - 94;
+  const fanMargin = view.isPortrait ? Math.max(235, view.leftWorld + 54) : 94;
+  const fanX = isRightBlow ? fanMargin : LOGICAL_W - fanMargin;
   const fanY = 408;
 
   // Crisp air stream dashes
@@ -1471,7 +1549,13 @@ function drawConfettiAndFloats() {
 }
 
 function render() {
-  ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  ctx.save();
+  ctx.scale(view.dpr, view.dpr);
+  ctx.translate(view.offsetX, view.offsetY);
+  ctx.scale(view.scale, view.scale);
 
   drawOfficeBackground();
   drawTrashBinBack();
@@ -1497,6 +1581,7 @@ function render() {
   }
 
   drawConfettiAndFloats();
+  ctx.restore();
 }
 
 // ---------- MAIN LOOP ----------
@@ -1731,35 +1816,45 @@ bindDpadButton(els.btnRight, "right");
 bindDpadButton(els.btnUp, "up");
 bindDpadButton(els.btnDown, "down");
 
-// Optional mouse drag-flick on canvas during AIMING
+// Touch & mouse swipe-to-aim-and-toss directly on the canvas during AIMING
 canvas.addEventListener("pointerdown", (e) => {
   if (state.phase !== "AIMING") return;
+  e.preventDefault();
+  canvas.setPointerCapture?.(e.pointerId);
   const rect = canvas.getBoundingClientRect();
   state.drag.active = true;
   state.drag.startX = e.clientX - rect.left;
   state.drag.startY = e.clientY - rect.top;
 });
 
-window.addEventListener("pointermove", (e) => {
+canvas.addEventListener("pointermove", (e) => {
   if (!state.drag.active || state.phase !== "AIMING") return;
+  e.preventDefault();
   const rect = canvas.getBoundingClientRect();
   const curX = e.clientX - rect.left;
   const curY = e.clientY - rect.top;
-  const dx = (curX - state.drag.startX) / (rect.width * 0.3);
-  const dy = (state.drag.startY - curY) / (rect.height * 0.45);
+  const dx = (curX - state.drag.startX) / Math.max(90, rect.width * 0.34);
+  const dy = (state.drag.startY - curY) / Math.max(120, rect.height * 0.42);
   state.aimX = Math.max(-1, Math.min(1, dx));
-  state.power = Math.max(0.15, Math.min(0.95, 0.35 + dy * 0.65));
+  state.power = Math.max(0.15, Math.min(0.95, 0.28 + dy * 0.68));
+  state.ball.x = state.aimX * 36;
+  state.ball.y = 62 + (state.power - 0.5) * 14;
   updateAimHud();
 });
 
-window.addEventListener("pointerup", (e) => {
+function finishCanvasSwipe(e) {
   if (!state.drag.active) return;
   const rect = canvas.getBoundingClientRect();
   const dy = state.drag.startY - (e.clientY - rect.top);
   state.drag.active = false;
-  if (state.phase === "AIMING" && dy > 42) {
+  if (state.phase === "AIMING" && dy > 32) {
     launchBall();
   }
+}
+
+canvas.addEventListener("pointerup", finishCanvasSwipe);
+canvas.addEventListener("pointercancel", () => {
+  state.drag.active = false;
 });
 
 // Action buttons
@@ -1777,7 +1872,7 @@ els.paceSelect.addEventListener("change", () => {
 els.btnMute.addEventListener("click", () => {
   const nextMuted = !sfx.muted;
   sfx.setMuted(nextMuted);
-  els.btnMute.textContent = nextMuted ? "Sound: OFF" : "Sound: ON";
+  els.btnMute.textContent = nextMuted ? "SFX: OFF" : "SFX: ON";
 });
 
 // Theme toggle (Light / Dark retro-pc palettes)
@@ -1883,6 +1978,15 @@ els.btnSavePages.addEventListener("click", () => {
   resetGame();
 });
 
+// Keep canvas crisp on resize & orientation changes
+const canvasWrapEl = document.getElementById("canvasWrap");
+if (window.ResizeObserver && canvasWrapEl) {
+  new ResizeObserver(() => syncCanvasViewport()).observe(canvasWrapEl);
+}
+window.addEventListener("resize", syncCanvasViewport);
+window.addEventListener("orientationchange", () => setTimeout(syncCanvasViewport, 120));
+
 // Boot!
+syncCanvasViewport();
 resetGame();
 requestAnimationFrame(tick);
